@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102e2c">
+  <title>Plate Match</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      color: #fbf4e6;
+      background: radial-gradient(ellipse at 50% 42%, #2c5650, #102e2c 72%, #0b2322);
+      font-family: system-ui, sans-serif;
+    }
+
+    .game {
+      width: min(100%, 58rem);
+      padding: 1.75rem clamp(1rem, 5vw, 2.25rem);
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      font: normal clamp(2.85rem, 9vw, 4.5rem)/1 Georgia, serif;
+      letter-spacing: -.055em;
+    }
+
+    .message {
+      min-height: 1.5em;
+      margin: .55rem 0 1.25rem;
+      color: #c0d7cd;
+      font-size: .95rem;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .5rem;
+      margin: 0;
+    }
+
+    .stat {
+      position: relative;
+      overflow: hidden;
+      padding: .55rem .25rem .65rem;
+      border: 1px solid #e6fff426;
+      border-radius: .75rem;
+      background: #09282479;
+    }
+
+    .stat dt {
+      color: #b4ccc3;
+      font-size: .65rem;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .stat dd {
+      margin: .12rem 0 0;
+      font-size: 1.2rem;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-time::after {
+      position: absolute;
+      inset: auto 0 0;
+      height: 2px;
+      background: #f4b491;
+      transform: scaleX(var(--time-left, 1));
+      transform-origin: left;
+      content: '';
+    }
+
+    .plate {
+      position: relative;
+      isolation: isolate;
+      aspect-ratio: .95;
+      width: 100%;
+      max-width: 24rem;
+      margin: 0 auto;
+    }
+
+    .plates {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(.75rem, 3vw, 2rem);
+      margin: 1.35rem auto 1.65rem;
+    }
+
+    .items .item[hidden] { display: none; }
+
+    .plates[hidden] { display: none; }
+
+    .round-star {
+      margin: 1.35rem auto 1.65rem;
+      padding-block: clamp(2rem, 9vh, 5rem);
+      color: #ffc85d;
+      font-size: clamp(5rem, 20vw, 9rem);
+      line-height: 1;
+    }
+
+    .plate::before,
+    .plate::after,
+    .well {
+      position: absolute;
+      pointer-events: none;
+    }
+
+    .plate::before,
+    .plate::after {
+      border-radius: 19% / 23%;
+    }
+
+    .plate::before {
+      inset: 2% 0 0;
+      background: linear-gradient(175deg, #f4ede0 38%, #c8bca8 73%, #8b7f6f 98%);
+      box-shadow: 0 .75rem .8rem -.45rem #04110fbd, 0 1.6rem 2rem -.55rem #041410a6;
+      content: '';
+    }
+
+    .plate::after {
+      inset: 0 0 3%;
+      border: 1px solid #fff9ec;
+      background: linear-gradient(153deg, #fffaf0 12%, #e3d7c4 54%, #faf3e6 85%);
+      box-shadow: inset 0 2px 3px #fff, inset 0 -3px 5px #b6a58c80, 0 1px 2px #81735d66;
+      content: '';
+    }
+
+    .well {
+      z-index: 1;
+      inset: 5% 4.5% 8%;
+      border-radius: 17% / 21%;
+      border: 1px solid #fef6e4;
+      background: linear-gradient(155deg, #f0e4d0, #fff9ed 48%, #f9f0e1);
+      box-shadow: inset .12rem .5rem .9rem #765d4038, inset 0 -.18rem .35rem #fffdf4, 0 .13rem .16rem #fff9ec;
+    }
+
+    .items {
+      position: absolute;
+      z-index: 2;
+      inset: 8% 6% 11%;
+
+    }
+
+    .item {
+      position: absolute;
+      left: var(--x);
+      top: var(--y);
+      z-index: var(--layer, 0);
+      width: var(--item-width);
+      height: var(--item-height);
+      transform: translate(-50%, -50%) rotate(var(--tilt));
+      padding: 0;
+      border: 0;
+      border-radius: .75rem;
+      background: transparent;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .item.dragging { cursor: grabbing; }
+
+    .tutorial-hand {
+      position: absolute;
+      z-index: 1;
+      top: 57%;
+      left: 53%;
+      font-size: clamp(2.75rem, 10vw, 4.5rem);
+      line-height: 1;
+      pointer-events: none;
+      filter: brightness(0) saturate(100%) invert(27%) sepia(29%) saturate(1166%)
+        hue-rotate(346deg) brightness(94%) contrast(93%) drop-shadow(0 2px 2px #102e2c);
+    }
+
+    .item:disabled { cursor: default; }
+
+    .item img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+      pointer-events: none;
+      filter: drop-shadow(2px 5px 3px #47321e64);
+      transition: transform 150ms ease, opacity 150ms ease, filter 150ms ease;
+    }
+
+    .item[aria-pressed="true"] {
+      background: #cce2d4d9;
+      box-shadow: inset 0 0 0 2px #285a50;
+    }
+
+    .item:focus-visible {
+      outline: 2px solid #285a50;
+      outline-offset: -2px;
+    }
+
+    @media (hover: hover) {
+      .item:enabled:hover img {
+        transform: translateY(-3px) scale(1.06);
+        filter: drop-shadow(3px 8px 4px #47321e55);
+      }
+
+    }
+
+    .action {
+      width: min(100%, 17rem);
+      padding: .85rem 1.25rem;
+      border: 1px solid #ffd4bb;
+      border-radius: .8rem;
+      background: #f6b28e;
+      color: #301c16;
+      box-shadow: 0 4px 0 #a15238, 0 7px 14px #091c1a66;
+      font: 800 1rem/1.25 system-ui, sans-serif;
+      cursor: pointer;
+      transition: background-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+    }
+
+    .action:enabled:hover { background: #ffc6a6; }
+    .action:enabled:active { transform: translateY(3px); box-shadow: 0 1px 0 #a15238; }
+    .action:focus-visible { outline: 2px solid #fff9ec; outline-offset: 5px; }
+
+    .action:disabled {
+      border-color: #e6fff426;
+      background: #234540;
+      color: #c4d8d1;
+      box-shadow: none;
+      cursor: default;
+    }
+
+    .note {
+      max-width: 24rem;
+      min-height: 2.8em;
+      margin: .95rem auto 0;
+      color: #b9d0c6;
+      font-size: .83rem;
+      line-height: 1.4;
+    }
+
+    @media (max-width: 33rem) {
+      .plates { grid-template-columns: 1fr; gap: .8rem; margin-block: 1rem; }
+      .plate { width: min(100%, 21rem); aspect-ratio: 1.15; }
+    }
+
+    @media (max-height: 620px) {
+      .game { padding-block: 1rem; }
+      .message { margin-bottom: .85rem; }
+      .note { margin-top: .75rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .item img, .action { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game">
+    <h1>Plate Match</h1>
+    <p class="message" id="message" role="status">Find matching items across the two plates.</p>
+
+    <dl class="stats">
+      <div class="stat"><dt>Level</dt><dd id="level">1</dd></div>
+      <div class="stat stat-time"><dt>Time left</dt><dd id="timer">1:30</dd></div>
+    </dl>
+
+    <div class="plates">
+      <div class="plate">
+        <div class="well" aria-hidden="true"></div>
+        <div class="items" id="plate-one" role="group" aria-label="First plate"></div>
+      </div>
+      <div class="plate">
+        <div class="well" aria-hidden="true"></div>
+        <div class="items" id="plate-two" role="group" aria-label="Second plate"></div>
+      </div>
+    </div>
+    <p class="round-star" id="round-star" role="img" aria-label="Star earned" hidden>&#9733;</p>
+
+    <button class="action" id="main" type="button">Tutorial</button>
+    <p class="note" id="note">Drag items to uncover them. Tap one on each plate to match.</p>
+  </main>
+
+  <script>
+    const names = [
+      'apple', 'banana', 'strawberry', 'lemon', 'carrot', 'tomato', 'cupcake', 'donut',
+      'cookie', 'cheese', 'teacup', 'spoon', 'fork', 'key', 'toy_duck', 'dice',
+      'star_cookie', 'mushroom', 'bell_pepper', 'ice_cream_cone',
+    ];
+    const tiers = [
+      { through: 10, items: 24, seconds: 90, columns: 6 },
+      { through: 40, items: 34, seconds: 120, columns: 7 },
+      { through: 50, items: 60, seconds: 180, columns: 10 },
+    ];
+    const lastLevel = tiers.at(-1).through;
+    const plates = [document.querySelector('#plate-one'), document.querySelector('#plate-two')];
+    const plateSurface = document.querySelector('.plates');
+    const main = document.querySelector('#main');
+    const message = document.querySelector('#message');
+    const note = document.querySelector('#note');
+    const timer = document.querySelector('#timer');
+    const levelEl = document.querySelector('#level');
+    const roundStar = document.querySelector('#round-star');
+    let level = 1;
+    let roundSeconds;
+    let phase = 'ready';
+    let remainingPairs = 0;
+    let matchedPairs = 0;
+    let selected = null;
+    let deadline;
+    let interval;
+    let topLayer = 0;
+
+    function shuffle(values) {
+      for (let i = values.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [values[i], values[j]] = [values[j], values[i]];
+      }
+      return values;
+    }
+
+    function makeDraggable(button, plate) {
+      let gesture;
+      let dragged = false;
+
+      button.addEventListener('pointerdown', event => {
+        if (!event.isPrimary || event.button !== 0 || phase !== 'playing') return;
+        dragged = false;
+        const bounds = button.getBoundingClientRect();
+        gesture = {
+          id: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          offsetX: (bounds.left + bounds.right) / 2 - event.clientX,
+          offsetY: (bounds.top + bounds.bottom) / 2 - event.clientY,
+        };
+        button.setPointerCapture(event.pointerId);
+      });
+
+      button.addEventListener('pointermove', event => {
+        if (gesture?.id !== event.pointerId || phase !== 'playing') return;
+        if (!dragged) {
+          const distance = Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY);
+          if (distance < 5) return;
+          dragged = true;
+          button.classList.add('dragging');
+          button.style.setProperty('--layer', ++topLayer);
+        }
+
+        const bounds = plate.getBoundingClientRect();
+        const x = (event.clientX + gesture.offsetX - bounds.left) / bounds.width * 100;
+        const y = (event.clientY + gesture.offsetY - bounds.top) / bounds.height * 100;
+        button.style.setProperty('--x', Math.max(10, Math.min(90, x)) + '%');
+        button.style.setProperty('--y', Math.max(13, Math.min(87, y)) + '%');
+      });
+
+      button.addEventListener('lostpointercapture', () => {
+        gesture = null;
+        button.classList.remove('dragging');
+      });
+
+      return event => event.detail === 0 || !dragged;
+    }
+
+    function draw(plate, items, columns, tutorial = false) {
+      const rows = Math.ceil(items.length / columns);
+      plate.style.setProperty('--item-width', Math.min(27, 162 / columns) + '%');
+      plate.style.setProperty('--item-height', Math.min(34, 136 / rows) + '%');
+      const buttons = items.map((name, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'item';
+        const row = Math.floor(index / columns);
+        const rowSize = Math.min(columns, items.length - row * columns);
+        const columnStep = (tutorial ? 54 : 76) / (columns - 1);
+        const x = 50 + (index % columns - (rowSize - 1) / 2) * columnStep
+          + (Math.random() - .5) * columnStep * .6;
+        const y = tutorial ? 29 + row * 42 : 15 + row * 70 / (rows - 1) + (Math.random() - .5) * 9;
+        button.style.setProperty('--x', x + '%');
+        button.style.setProperty('--y', y + '%');
+        button.style.setProperty('--tilt', (tutorial ? 0 : (Math.random() - .5) * 36) + 'deg');
+        button.style.setProperty('--layer', ++topLayer);
+        button.setAttribute('aria-label', name.replaceAll('_', ' '));
+        button.setAttribute('aria-pressed', 'false');
+
+        const img = document.createElement('img');
+        img.src = 'plate_items/' + name + '.png';
+        img.alt = '';
+        button.append(img);
+        const isTap = makeDraggable(button, plate);
+        button.addEventListener('click', event => {
+          if (isTap(event)) pick({ button, name, plate });
+        });
+        return button;
+      });
+      plate.replaceChildren(...buttons);
+      return buttons;
+    }
+
+    function clearSelection() {
+      if (selected) selected.button.setAttribute('aria-pressed', 'false');
+      selected = null;
+    }
+
+    function pick(item) {
+      if (phase !== 'playing' || item.button.hidden) return;
+      if (Date.now() >= deadline) {
+        tick();
+        return;
+      }
+
+      const first = selected;
+      clearSelection();
+      if (first?.button === item.button) {
+        message.textContent = 'Pick an item on either plate.';
+        return;
+      }
+      if (!first || first.plate === item.plate) {
+        selected = item;
+        item.button.style.setProperty('--layer', ++topLayer);
+        item.button.setAttribute('aria-pressed', 'true');
+        message.textContent = 'Find its match on the other plate.';
+        return;
+      }
+      if (first.name !== item.name) {
+        message.textContent = 'Those items don’t match. Try another pair.';
+        return;
+      }
+
+      const hadFocus = document.activeElement === item.button;
+      first.button.hidden = true;
+      item.button.hidden = true;
+      matchedPairs++;
+      remainingPairs--;
+      if (remainingPairs === 0) {
+        finish(true);
+        return;
+      }
+      message.textContent = 'Match! Pick another item.';
+      note.textContent = remainingPairs + (remainingPairs === 1 ? ' pair left' : ' pairs left');
+      if (hadFocus) item.plate.querySelector('.item:not([hidden])')?.focus();
+    }
+
+    async function showTutorial() {
+      phase = 'tutorial';
+      main.disabled = true;
+      main.textContent = 'Tutorial';
+      timer.textContent = '—';
+      note.textContent = 'Even when items repeat, each tap matches just one pair.';
+      const hand = document.createElement('span');
+      hand.className = 'tutorial-hand';
+      hand.setAttribute('aria-hidden', 'true');
+      hand.textContent = String.fromCodePoint(0x1f446);
+      const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+      for (const [index, name] of tutorialItems[0].entries()) {
+        const left = tutorialButtons[0][index];
+        const right = tutorialButtons[1].find((button, slot) => !button.hidden && tutorialItems[1][slot] === name);
+        message.textContent = 'Pick the ' + name + ' on the first plate.';
+        left.append(hand);
+        await pause(650);
+        left.setAttribute('aria-pressed', 'true');
+        message.textContent = 'Pick its match on the other plate.';
+        right.append(hand);
+        await pause(650);
+        right.setAttribute('aria-pressed', 'true');
+        await pause(300);
+        left.hidden = right.hidden = true;
+        message.textContent = 'Match! Both pieces disappear.';
+        await pause(350);
+      }
+      begin();
+    }
+
+    function begin() {
+      clearInterval(interval);
+      plateSurface.hidden = false;
+      message.hidden = false;
+      note.hidden = false;
+      clearSelection();
+      roundStar.hidden = true;
+      const tier = tiers.find(({ through }) => level <= through);
+      roundSeconds = tier.seconds;
+      remainingPairs = tier.items;
+      matchedPairs = 0;
+      topLayer = 0;
+      // Cycle through the shuffled item types so both plates have the same counts.
+      const itemTypes = shuffle([...names]);
+      const items = Array.from({ length: tier.items }, (_, index) => itemTypes[index % itemTypes.length]);
+      for (const plate of plates) draw(plate, shuffle([...items]), tier.columns);
+
+      phase = 'playing';
+      message.textContent = 'Pick an item on either plate.';
+      note.textContent = remainingPairs + ' pairs left · Drag to uncover, tap to match';
+      main.disabled = true;
+      main.textContent = 'Round in progress';
+      deadline = Date.now() + roundSeconds * 1000;
+      interval = setInterval(tick, 100);
+      tick();
+      plates[0].querySelector('.item').focus();
+    }
+
+    function formatTime(seconds) {
+      return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+    }
+
+    function tick() {
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      timer.textContent = formatTime(remaining);
+      timer.parentElement.style.setProperty('--time-left', remaining / roundSeconds);
+      if (remaining === 0) finish(false);
+    }
+
+    function finish(passed) {
+      clearInterval(interval);
+      clearSelection();
+      phase = passed ? 'result' : 'failed';
+      for (const plate of plates) {
+        for (const button of plate.children) button.disabled = true;
+      }
+
+      if (!passed) {
+        message.textContent = 'Time’s up!';
+        note.textContent = matchedPairs + ' of ' + (matchedPairs + remainingPairs) + ' pairs matched';
+      }
+      main.disabled = false;
+      main.textContent = passed ? 'Next level' : 'Retry';
+      if (passed && level === lastLevel) {
+        phase = 'completed';
+        main.textContent = 'Play again';
+      }
+      if (passed) {
+        plateSurface.hidden = true;
+        message.hidden = true;
+        note.hidden = true;
+        roundStar.hidden = false;
+      }
+      main.focus();
+    }
+
+    const requestedLevel = Number(new URLSearchParams(window.location.search).get('level'));
+    if (Number.isInteger(requestedLevel) && requestedLevel >= 1 && requestedLevel <= lastLevel) {
+      levelEl.textContent = level = requestedLevel;
+      const { seconds } = tiers.find(({ through }) => level <= through);
+      timer.textContent = formatTime(seconds);
+    }
+
+    const tutorialItems = [
+      ['apple', 'lemon', 'apple', 'cookie', 'banana'],
+      ['cookie', 'apple', 'banana', 'lemon', 'apple'],
+    ];
+    const tutorialButtons = plates.map((plate, index) => draw(plate, tutorialItems[index], 3, true));
+    for (const button of tutorialButtons.flat()) button.disabled = true;
+
+    main.addEventListener('click', () => {
+      if (phase === 'result') levelEl.textContent = ++level;
+      if (phase === 'completed') levelEl.textContent = level = 1;
+      if (phase === 'ready') {
+        showTutorial();
+      } else if (phase !== 'playing' && phase !== 'tutorial') {
+        begin();
+      }
+    });
+  </script>
+</body>
+</html>
